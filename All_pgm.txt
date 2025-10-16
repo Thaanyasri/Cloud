@@ -1,0 +1,1085 @@
+Remove extra spaces : 1.MongoDB
+
+//public/index.html
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Simple CRUD App</title>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial; text-align: center; margin-top: 40px; }
+    input { margin: 5px; padding: 5px; }
+    button { margin: 5px; padding: 5px 10px; }
+    table { margin: 20px auto; border-collapse: collapse; width: 60%; }
+    td, th { border: 1px solid #ccc; padding: 8px; }
+  </style>
+</head>
+<body>
+  <h2>Student CRUD App (MongoDB Atlas)</h2>
+
+  <input id="name" placeholder="Name">
+  <input id="age" placeholder="Age">
+  <button onclick="addStudent()">Add</button>
+  <button onclick="loadStudents()">Load</button>
+
+  <table id="studentTable">
+    <tr><th>Name</th><th>Age</th><th>Action</th></tr>
+  </table>
+
+  <script>
+    async function addStudent() {
+      const name = document.getElementById('name').value;
+      const age = document.getElementById('age').value;
+      await fetch('/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, age })
+      });
+      loadStudents();
+    }
+
+    async function loadStudents() {
+      const res = await fetch('/list');
+      const data = await res.json();
+      const table = document.getElementById('studentTable');
+      table.innerHTML = '<tr><th>Name</th><th>Age</th><th>Action</th></tr>';
+      data.forEach(s => {
+        table.innerHTML += `
+          <tr>
+            <td>${s.name}</td>
+            <td>${s.age}</td>
+            <td>
+              <button onclick="deleteStudent('${s._id}')">Delete</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    async function deleteStudent(id) {
+      await fetch('/delete/' + id, { method: 'DELETE' });
+      loadStudents();
+    }
+
+    loadStudents();
+  </script>
+</body>
+</html>
+
+//server.js
+// server.js
+const express = require('express');
+const bodyParser = require('body-parser');
+const cors = require('cors');
+const { MongoClient, ObjectId } = require('mongodb');
+
+const app = express();
+app.use(cors());
+app.use(bodyParser.json());
+app.use(express.static('public')); // serves index.html
+
+// ===== Replace this with your MongoDB Atlas connection string =====
+const uri = "mongodb+srv://muthueswari:Mesp%401311@financeltracker.2fvbq73.mongodb.net/?retryWrites=true&w=majority&appName=FinancelTracker";
+const client = new MongoClient(uri);
+
+let collection;
+
+// Connect to MongoDB Atlas
+async function connectDB() {
+  try {
+    await client.connect();
+    const db = client.db("sampleDB");
+    collection = db.collection("students");
+    console.log("✅ Connected to MongoDB Atlas");
+  } catch (err) {
+    console.error("❌ DB Connection Error:", err);
+  }
+}
+connectDB();
+
+// ➕ Create (POST)
+app.post('/add', async (req, res) => {
+  const data = req.body;
+  const result = await collection.insertOne(data);
+  res.json(result);
+});
+
+// 📖 Read (GET)
+app.get('/list', async (req, res) => {
+  const result = await collection.find().toArray();
+  res.json(result);
+});
+
+// ✏ Update (PUT)
+app.put('/update/:id', async (req, res) => {
+  const id = req.params.id;
+  const updated = req.body;
+  const result = await collection.updateOne(
+    { _id: new ObjectId(id) },
+    { $set: updated }
+  );
+  res.json(result);
+});
+
+// ❌ Delete (DELETE)
+app.delete('/delete/:id', async (req, res) => {
+  const id = req.params.id;
+  const result = await collection.deleteOne({ _id: new ObjectId(id) });
+  res.json(result);
+});
+
+// Start server
+app.listen(3000, () => console.log("🚀 Server running on http://localhost:3000"));
+
+…to run
+Npm install body-parser mongodb cors
+Node server.js
+
+2.Auth0
+
+//public/index.html
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Auth0 Demo</title>
+  <meta charset="UTF-8">
+  <style>
+    body { font-family: Arial; text-align: center; margin-top: 50px; }
+    a { padding: 10px 20px; background: #0059ff; color: white; text-decoration: none; border-radius: 5px; }
+    a:hover { background: #003fbd; }
+  </style>
+</head>
+<body>
+  <h1>Auth0 Simple Login App</h1>
+  <p>Click Login to continue</p>
+  <a href="/login">Login</a>
+</body>
+</html>
+
+//server.js
+// server.js
+const express = require("express");
+const session = require("express-session");
+const { auth } = require("express-openid-connect");
+
+const app = express();
+app.use(express.static("public")); // serve index.html
+
+// ==== Replace with your Auth0 values ====
+const config = {
+  authRequired: false,
+  auth0Logout: true,
+  secret: "8fQ5HgJw7qBcwkDUxB17EObDDf6w_glF7cYfTOJAxASgA19Kn3lRpogxab94MTdW", // can be any random string
+  baseURL: "http://localhost:3000",
+  clientID: "ef5HlUHMOi9poGucuoZVtKuKwU5EK5Vq",
+  issuerBaseURL: "https://dev-quapt5c67tguek74.us.auth0.com" // e.g. https://dev-abc123.us.auth0.com
+};
+
+// Initialize Auth0
+app.use(auth(config));
+
+// Home page (public)
+app.get("/", (req, res) => {
+  if (req.oidc.isAuthenticated()) {
+    res.send(`
+      <h2>Welcome, ${req.oidc.user.name} 👋</h2>
+      <p>Email: ${req.oidc.user.email}</p>
+      <a href="/logout">Logout</a>
+    `);
+  } else {
+    res.send(`
+      <h2>Welcome to Auth0 Demo</h2>
+      <a href="/login">Login</a>
+    `);
+  }
+});
+
+// Start server
+app.listen(3000, () => console.log("🚀 App running on http://localhost:3000"));
+
+to run
+npm install express express-openid-connect express-session
+node server.js
+
+3.firebase
+Index.html
+<!DOCTYPE html>
+<html>
+<body>
+<h1>Todo App</h1>
+
+
+<input id="task" placeholder="Enter task">
+<button onclick="todos.push(task.value); task.value=''; render()">Add</button>
+
+
+<ul id="list"></ul>
+
+
+<script>
+let todos = [];
+function render() {
+  list.innerHTML = todos.map((t,i)=><li>${t} <button onclick="todos.splice(${i},1); render()">Delete</button></li>).join('');
+}
+</script>
+</body>
+</html>
+
+
+Npm install -g firebase-tools
+Firebase login
+Firebase projects:create mytodo
+
+
+Firebase init
+->hosting->enter->public directory .enter->existing project ->mytodo->single page-yes-> overwrite-no
+
+
+Firebase deploy
+
+
+4.third party api
+<!DOCTYPE html>
+<head>
+  <title>Joke</title>
+</head>
+<body style="align-items: center; align-content: center;">
+<h1>
+  Random Jokes
+</h1>
+<button onclick="getJoke()">Get Joke</button>
+<div id="joke"></div>
+</body>
+<script>
+  function getJoke(){
+    fetch("https://official-joke-api.appspot.com/random_joke")
+      .then(response => response.json())
+      .then(data => {
+        document.getElementById("joke").innerHTML = data.setup + "<br>" + data.punchline;
+      });
+  }
+</script>
+
+
+5.POSTMAN
+const express = require('express');
+const app = express();
+
+
+app.use(express.json()); // To parse JSON request body
+
+
+// Sample data
+let books = [
+  { id: 1, title: 'Harry Potter' },
+  { id: 2, title: 'Twilight' },
+  { id: 3, title: 'Lorien Legacies' }
+];
+
+
+// Root route
+app.get('/', (req, res) => {
+  res.send('REST APIs with Express are working!');
+});
+
+
+// GET all books
+app.get('/api/books', (req, res) => {
+  res.send(books);
+});
+
+
+// GET book by ID
+app.get('/api/books/:id', (req, res) => {
+  const book = books.find(b => b.id === parseInt(req.params.id));
+  if (!book) return res.status(404).send('Book not found');
+  res.send(book);
+});
+
+
+// POST - Add new book
+app.post('/api/books', (req, res) => {
+  const book = {
+    id: books.length + 1,
+    title: req.body.title
+  };
+  books.push(book);
+  res.status(201).send(book);
+});
+
+
+// ✅ FIXED: PUT - Update book by ID
+app.put('/api/books/:id', (req, res) => {
+  const book = books.find(b => b.id === parseInt(req.params.id));
+  if (!book) return res.status(404).send('Book not found');
+
+
+  book.title = req.body.title; // update the title
+  res.send(book);
+});
+
+
+// ✅ FIXED: DELETE - Remove book by ID
+app.delete('/api/books/:id', (req, res) => {
+  const book = books.find(b => b.id === parseInt(req.params.id));
+  if (!book) return res.status(404).send('Book not found');
+
+
+  books = books.filter(b => b.id !== book.id);
+  res.send(book);
+});
+
+
+// Start server
+const port = 8080;
+app.listen(port, () => console.log(🚀 Server running on http://localhost:${port}));
+
+
+6.OPENMPI
+#include<stdio.h>
+#include<omp.h>
+int main()
+{
+    int a[2][2]={{1,2},{3,4}};
+    int s=0,max=a[0][0];
+    #pragma omp parallel for reduction(+:s)
+        for(int i=0;i<2;i++)
+            for(int j=0;j<2;j++)
+                s+=a[i][j];
+
+
+    int b[2][2];
+    #pragma omp parallel for
+        for(int i=0;i<2;i++)
+            for(int j=0;j<2;j++)
+            b[i][j]=a[i][j]*a[i][j];
+    #pragma omp parallel for reduction(max:max)
+        for(int i=0;i<2;i++)
+            for(int j=0;j<2;j++)
+        {
+            if(max<a[i][j])
+                max=a[i][j];
+        }
+    printf("Squared numbers");
+    for(int i=0;i<2;i++)
+        for(int j=0;j<2;j++)
+        printf("%d ",b[i][j]);
+        printf("\n");
+    printf("sum:%d max:%d",s,max);
+}
+ 7.MPI:
+
+
+sudo apt install python3
+sudo apt install -y -qq mpich
+sudo apt install python3-pip
+pip install mpi4py
+gedit mpi_example.py
+Code:
+from mpi4py import MPI
+comm=MPI.COMM_WORLD
+rank=comm.Get_rank()
+size=comm.Get_size()
+print(f” hello from the process of {rank} of {size}”)
+
+
+To run: mpirun -np 4 python3 mpi_example.py
+
+
+8.HADOOP
+sudo apt update
+sudo apt install ssh
+sudo apt install openjdk-11-jdk ssh -y
+install hadoop from web and extract manually
+ 
+ mkdir data
+ cd data
+ mkdir -p {namenode,datanode}
+ cd ..
+ go to home
+
+
+ /use/lib/jvm/java-11-openjdk-amd64
+
+
+ sudo nano .bashrc
+
+
+ export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+export PATH=$PATH:$JAVA_HOME/bin
+
+
+# Hadoop
+export HADOOP_HOME=/home/osboxes/hadoop-3.3.6
+export HADOOP_INSTALL=$HADOOP_HOME
+export HADOOP_MAPRED_HOME=$HADOOP_HOME
+export HADOOP_COMMON_HOME=$HADOOP_HOME
+export HADOOP_HDFS_HOME=$HADOOP_HOME
+export YARN_HOME=$HADOOP_HOME
+export HADOOP_CONF_DIR=$HADOOP_HOME/etc/hadoop
+export HADOOP_COMMON_LIB_NATIVE_DIR=$HADOOP_HOME/lib/native
+export HADOOP_OPTS="-Djava.library.path=$HADOOP_HOME/lib/native"
+export HADOOP_STREAMING=$HADOOP_HOME/share/hadoop/tools/lib/hadoop-streaming-3.3.6.jar
+export HADOOP_LOG_DIR=$HADOOP_HOME/logs
+export PDSH_RCMD_TYPE=ssh
+
+
+# Add Hadoop to PATH
+export PATH=$PATH:$HADOOP_HOME/bin:$HADOOP_HOME/sbin
+
+
+sudo chown -R osboxes:osboxes /home/osboxes/hadoop-3.3.6
+
+
+source .bashrc
+cd hadoop-3.3.6/etc/hadoop
+
+
+sudo nano hadoop-env.sh 
+set java path -  export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64
+
+
+sudo nano core-site.xml
+ 
+ <configuration>
+<property>
+<name>fs.defaultFS</name>
+<value>hdfs://localhost:9000</value>
+</property>
+</configuration>
+
+
+sudo nano hdfs-site.xml
+
+
+<configuration>
+<property>
+<name>dfs.replication</name>
+<value>3</value>
+</property>
+<property>
+<name>dfs.name.dir</name>
+<value>/home/osboxes/hadoop-3.3.6/data/namenode</value>
+</property>
+<property>
+<name>dfs.data.dir</name>
+<value>/home/osboxes/hadoop-3.3.6/data/datanode</value>
+</property>
+</configuration>
+
+
+sudo nano mapred-site.xml
+
+
+<configuration>
+<property>
+<name>yarn.app.mapreduce.am.env</name>
+<value>HADOOP_MAPRED_HOME=/home/osboxes/hadoop-3.3.6</value>
+</property>
+<property>
+<name>mapreduce.map.env</name>
+<value>HADOOP_MAPRED_HOME=/home/osboxes/hadoop-3.3.6</value>
+</property>
+<property>
+<name>mapreduce.reduce.env</name>
+<value>HADOOP_MAPRED_HOME=/home/osboxes/hadoop-3.3.6</value>
+</property>
+</configuration>
+
+
+sudo nano yarn-site.xml
+
+
+<configuration>
+<property>
+<name>yarn.resourcemanager.hostname</name>
+<value>localhost</value>
+</property>
+<property>
+<name>yarn.nodemanager.aux-services</name>
+<value>mapreduce_shuffle</value>
+</property>
+</configuration>
+
+
+
+
+
+
+cd .. go to home
+
+
+ssh-keygen -t rsa -P '' -f ~/.ssh/id_rsa 
+
+
+cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys 
+
+
+chmod 0600 ~/.ssh/authorized_keys
+
+
+ssh localhost 
+
+
+sudo hadoop-3.3.6/bin/hdfs namenode -format
+
+
+cd hadoop-3.3.6/sbin
+
+
+start-dfs.sh
+
+
+jps
+
+
+start-yarn.sh
+
+
+jps
+
+
+
+
+go to new tab on web type 
+
+
+localhost:9870
+
+
+ go to new tab and type
+
+
+ localhost:8088
+
+
+ cd /hadoop-3.3.6/etc/Hadoop
+  
+  nano sample.txt
+
+
+  write  some words 
+
+
+  ctrl o ,enter ,ctrl x 
+
+
+  hdfs dfs -mkdir /input
+
+
+  hdfs dfs -put ~/sample.txt /input/
+  hdfs dfs -ls /input/
+
+
+  hadoop jar $HADOOP_HOME/share/hadoop/mapreduce/hadoop-mapreduce-examples-3.3.6.jar wordcount /input /output
+
+
+
+
+  hdfs dfs -cat /output/part-r-00000
+
+
+  The End....
+9.SPARK
+sudo apt update
+
+
+sudo apt-get update -y
+
+
+sudo apt-get upgrade -y
+
+
+
+
+sudo apt-get install openjdk-17-jdk -y
+
+
+
+
+java -version
+
+
+
+
+wget -c https://downloads.apache.org/spark/spark-4.0.1/spark-4.0.1-bin-hadoop3.tgz
+
+
+tar xvf spark-4.0.1-bin-hadoop3.tgz
+
+
+sudo mv spark-4.0.1-bin-hadoop3 /usr/local/spark
+
+
+go to root user 
+go to /usr/loacl/spark 
+
+
+echo 'export SPARK_HOME=/usr/local/spark' >> ~/.bashrc
+echo 'export PATH=$SPARK_HOME/bin:$PATH' >> ~/.bashrc
+echo 'export PYSPARK_PYTHON=python3' >> ~/.bashrc
+source ~/.bashrc
+
+
+pyspark 
+
+
+type "exit" it goes to root dir
+
+
+
+
+nano input.txt
+
+
+In as name to here them deny wise this. As rapid woody my he me which. Men but they fail shew just wish next put
+
+
+nano wordcount.py 
+
+
+from pyspark import SparkContext
+
+
+# Initialize Spark Context
+sc = SparkContext("local", "WordCount")
+
+
+# Read input file
+text_file = sc.textFile("input.txt")
+
+
+# Word count logic
+counts = (text_file
+          .flatMap(lambda line: line.split(" "))
+          .map(lambda word: (word, 1))
+          .reduceByKey(lambda a, b: a + b))
+
+
+# Save output to file
+counts.saveAsTextFile("output")
+
+
+print("Word count completed. Check 'output' folder.")
+sc.stop()
+
+
+
+
+spark-submit wordcount.py
+
+
+ls output
+cat output/part-00000
+
+
+10.DROPBOX
+app.py
+import os, time
+
+
+
+
+from flask import Flask, request, redirect, url_for, send_from_directory, render_template_string
+
+
+
+
+
+
+
+
+app = Flask(_name_)
+
+
+
+
+SAVE_DIR = "diary_entries"
+
+
+
+
+os.makedirs(SAVE_DIR, exist_ok=True)
+
+
+
+
+
+
+
+
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "mp3", "mp4", "wav", "txt", "pdf"}
+
+
+
+
+
+
+
+
+def allowed_file(filename):
+
+
+
+
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+
+
+
+
+
+
+@app.route("/", methods=["GET", "POST"])
+
+
+
+
+def diary():
+
+
+
+
+    if request.method == "POST":
+
+
+
+
+        entry_text = request.form.get("entry", "").strip()
+
+
+
+
+        if entry_text:
+
+
+
+
+            fname = f"entry_{time.strftime('%Y%m%d_%H%M%S')}.txt"
+
+
+
+
+            with open(os.path.join(SAVE_DIR, fname), "w", encoding="utf-8") as f:
+
+
+
+
+                f.write(entry_text)
+
+
+
+
+
+
+
+
+        if "file" in request.files:
+
+
+
+
+            file = request.files["file"]
+
+
+
+
+            if file and allowed_file(file.filename):
+
+
+
+
+                timestamp = time.strftime("%Y%m%d_%H%M%S")
+
+
+
+
+                safe_name = f"{timestamp}_{file.filename}"
+
+
+
+
+                file.save(os.path.join(SAVE_DIR, safe_name))
+
+
+
+
+
+
+
+
+        return redirect(url_for("diary"))
+
+
+
+
+
+
+
+
+    files = os.listdir(SAVE_DIR)
+
+
+
+
+    files.sort(reverse=True)  # newest first
+
+
+
+
+
+
+
+
+    return render_template_string("""
+
+
+
+
+        <h2>My Diary</h2>
+
+
+
+
+        <form method="post" enctype="multipart/form-data">
+
+
+
+
+            <label>Diary entry:</label><br>
+
+
+
+
+            <textarea name="entry" rows="5" cols="40"></textarea><br><br>
+
+
+
+
+
+
+
+
+            <label>Upload file:</label><br>
+
+
+
+
+            <input type="file" name="file"><br><br>
+
+
+
+
+
+
+
+
+            <button type="submit">Save</button>
+
+
+
+
+        </form>
+
+
+
+
+
+
+
+
+        <h3>Saved Entries & Files</h3>
+
+
+
+
+        <ul>
+
+
+
+
+        {% for f in files %}
+
+
+
+
+            <li>
+
+
+
+
+                <a href="{{ url_for('download_file', filename=f) }}" target="_blank">{{ f }}</a>
+
+
+
+
+            </li>
+
+
+
+
+        {% endfor %}
+
+
+
+
+        </ul>
+
+
+
+
+    """, files=files)
+
+
+
+
+
+
+
+
+@app.route("/files/<path:filename>")
+
+
+
+
+def download_file(filename):
+
+
+
+
+    return send_from_directory(SAVE_DIR, filename, as_attachment=False)
+
+
+
+
+
+
+
+
+if _name_ == "_main_":
+
+
+
+
+    app.run(debug=True)
+
+
+upload.py
+import os
+
+
+
+
+import dropbox
+
+
+
+
+ACCESS_TOKEN = "sl.u.AGAoxRYkzW0_YtTweEUiZlaC85WVA2OmrDUNnfB3mB6cedE99k4zG-lxLYxThHMBeyTDLeLh_H18IE4L6q70QRQleXiWFlKoWSao993jl2IqhyNf6sGuYBQ6bac3Z6ZnRaDoUWWD2bkHuQZTA48Mh2FajqAWLW4pEPr-4bz5ipCxnWQK8UnwHTQ-nlbg-03iLhAdzdWSpZNTrnpFGaaE7lzNQ4rgCpe7Rsx4ybmkuEvrG4tceKrbg6w35lwTMUs8V3pZaSUpaozKBIcsNgS8nysZXoq-71ops76kswSFfxRL7MrpAe7z75ep3vAjstIJouniy_Nt3i6_Ri9hV5qd6gROAflSRbVs3SfTxGzmZCKuw3S7Hm2ZSzPRycK3FYgtBpBRmfMbfLIB5msUetUlqzETyP1DvT323csDQWJSOkXKRQQrZbvaJ-GGJUTirvBuvix0WWmLcWB0sS4ryyUBa3F5FvQo4gnw5HCGR1lX68TprfVL6K9TlSrYxnasMKTVW0GhUEbm1EvogR_76qE_AZ8F4Ckv791E00Fia_tCj8is77rl73w5QaOVp0dKL7TQVGGYV_5UbGZwweNkJQC97t8brAEs7YrmjDBOqswIL666Asok_ZUncciF99BqZc67S8mBuu3S0S9vtO8QJtzAM-xmZww-ioNdHrtL25kMaKzH_ooOSLyghKQaK86HjwIloqNo9Z4npUe7kYV4kglTA2S_HUZjbz--EH3O26K2hX4WhlNmWEHLLTCeMNknSlgHEk7Qw7hBbNEXx4cq9hh69i1JGxnor7AIjOFcXPXR6Ha0w2JOGKP_3nNtzZ2kz2m_NmwPhvd0BtHr4Bd4QA_ISSQanc8nHJHTXO4PnDNfVr_uSfUw4bXZMHXmqRLf1OW51rTb8OIj-CXggT0C8l2DJCRK5KaLkWOofqAZHVSKw60MiVB4cq19NeoN99R7nrbYCahxGIT523-UjpgJEi8AbDfWbna9C8X4PVtVQRmZpVSQM4wOIECgRptAADFLJu5VdrPwkM1_pWaP1Uvxnj-0iZh0s-lY74eJ_umti5L-dLQKJ-XNx0YipXTkRg8IaKFX48snDZ7fk9PM5vRDkwpareWhwvnaYbFrRgXnwJDjWjT5K6RV2IegZpMiYrYZEzSWco8DpUZbC-0GqZJNJcSiUL8uMpHSo9b3NC7lrtNUfomgZHsP15oMR4U7QRrCUqPk74DPbyipbx7ZscwGeBTc0G_IrQqe9j1ZkMhCcV2wHsAQHsOmCl2duR-H0KgxhAjmPxepOpmfsrSiKjP9-3nqoKwREC1kyisH1RbsvS9KpXJz7ul9sPnaFQ2X3QMpWjEAqw17jz1ptHwYXaGn53aip7yrQzoUHDxzG5MObI7Fu1hPyo6d40RR-IvocNfBfY9pgLI0ddLnqrkXi98uXiihVZX-KrSCHxBzwXfPswjk69ld4Q"
+
+
+
+
+LOCAL_DIR = "diary_entries"   # where Flask saves files
+
+
+
+
+DROPBOX_DIR = "/trialapp1311"     # folder in Dropbox
+
+
+
+
+
+
+
+
+dbx = dropbox.Dropbox(ACCESS_TOKEN)
+
+
+
+
+
+
+
+
+def upload_file(local_path, dropbox_path):
+
+
+
+
+    with open(local_path, "rb") as f:
+
+
+
+
+        dbx.files_upload(
+
+
+
+
+            f.read(), dropbox_path,
+
+
+
+
+            mode=dropbox.files.WriteMode("overwrite")
+
+
+
+
+        )
+
+
+
+
+    print ("connected to dropbox sucessfully")
+
+
+
+
+    print(f"✅ Uploaded {local_path} → {dropbox_path}")
+
+
+
+
+
+
+
+
+def sync_folder(local_dir, dropbox_dir):
+
+
+
+
+    for fname in os.listdir(local_dir):
+
+
+
+
+        local_path = os.path.join(local_dir, fname)
+
+
+
+
+        dropbox_path = f"{dropbox_dir}/{fname}"
+
+
+
+
+        if os.path.isfile(local_path):
+
+
+
+
+            upload_file(local_path, dropbox_path)
+
+
+
+
+if _name_ == "_main_":
+
+
+
+
+    sync_folder(LOCAL_DIR, DROPBOX_DIR)

@@ -1,0 +1,104 @@
+npx create-react-app info-dashboard
+cd info-dashboard
+npm start
+
+server.py : 
+
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+
+app = Flask(__name__)
+CORS(app)  # Allow React frontend to call API
+
+# Sample data
+herbs = [
+    {"id": 1, "name": "Tulsi", "benefit": "Boosts immunity"},
+    {"id": 2, "name": "Neem", "benefit": "Purifies blood"}
+]
+
+# GET all herbs
+@app.route("/api/herbs", methods=["GET"])
+def get_herbs():
+    return jsonify(herbs)
+
+# POST a new herb
+@app.route("/api/herbs", methods=["POST"])
+def add_herb():
+    data = request.get_json()
+    new_id = max([h["id"] for h in herbs]) + 1 if herbs else 1
+    herb = {"id": new_id, "name": data["name"], "benefit": data["benefit"]}
+    herbs.append(herb)
+    return jsonify({"message": "Herb added!", "herb": herb})
+
+if __name__ == "__main__":
+    app.run(debug=True)
+
+  src/App.js :
+import React, { useState, useEffect } from "react";
+
+function App() {
+  const [herbs, setHerbs] = useState([]);
+  const [newHerb, setNewHerb] = useState("");
+  const [newBenefit, setNewBenefit] = useState("");
+
+  // Fetch herbs from API
+  const fetchHerbs = async () => {
+    const res = await fetch("http://127.0.0.1:5000/api/herbs");
+    const data = await res.json();
+    setHerbs(data);
+  };
+
+  useEffect(() => {
+    fetchHerbs();
+  }, []);
+
+  // Add new herb via API
+  const addHerb = async () => {
+    if (!newHerb || !newBenefit) {
+      alert("Enter both name and benefit!");
+      return;
+    }
+    const res = await fetch("http://127.0.0.1:5000/api/herbs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: newHerb, benefit: newBenefit })
+    });
+    const data = await res.json();
+    setHerbs([...herbs, data.herb]);
+    setNewHerb("");
+    setNewBenefit("");
+  };
+
+  return (
+    <div>
+      <h1>🌿 Vital Herbs Dashboard (API)</h1>
+
+      {/* Display herbs */}
+      <h2>Herbs List:</h2>
+      {herbs.map((herb) => (
+        <div key={herb.id}>
+          <h3>{herb.name}</h3>
+          <p>{herb.benefit}</p>
+        </div>
+      ))}
+
+      {/* Add new herb */}
+      <h2>Add a New Herb:</h2>
+      <input
+        type="text"
+        placeholder="Herb Name"
+        value={newHerb}
+        onChange={(e) => setNewHerb(e.target.value)}
+      />
+      <input
+        type="text"
+        placeholder="Herb Benefit"
+        value={newBenefit}
+        onChange={(e) => setNewBenefit(e.target.value)}
+      />
+      <button onClick={addHerb}>Add Herb</button>
+    </div>
+  );
+}
+
+export default App;

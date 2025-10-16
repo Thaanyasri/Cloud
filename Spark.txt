@@ -1,0 +1,49 @@
+java --version
+sudo update-alternatives --config java
+sudo apt-get install scala -y
+scala --version
+
+cd ~/Downloads
+tar -xvzf spark-4.0.1-bin-hadoop3.tgzspark-4.0.1-bin-hadoop3/
+
+sudo su -
+# cd /home/osboxes/Downloads
+# mv spark-4.0.1-bin-hadoop2.6 /usr/local/spark 
+exit
+
+Spark configuration :
+nano ~/.bashrc
+
+
+#add these lines at the end
+export SPARK_HOME=/usr/local/spark
+export PATH=$PATH:$SPARK_HOME/bin
+
+Save → Ctrl + O, Enter → Exit → Ctrl + X
+
+
+source ~/.bashrc
+S
+
+cd /home/osboxes/Downloads
+ls
+cd /usr/local/spark
+ls
+nano input.txt
+Write text content
+
+
+spark-shell
+
+scala> val counts = text/file(“file.///home/osboxes/Downloads/input.txt”). flatMap (line => 
+line. Split (" ")).map (word => (word, 1)).reduceByKey (_+_) 
+count.collect().foreach(println) 
+
+or
+
+val textFile = sc.textFile("file:///usr/local/spark/input.txt")
+val counts = textFile.flatMap(line => line.split(" "))
+                     .map(word => (word, 1))
+                     .reduceByKey(_ + _)
+counts.collect().foreach(println)
+
